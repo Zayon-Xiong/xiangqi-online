@@ -504,6 +504,9 @@
    */
   function finish(reason, winner) {
     if (state.status === 'over') return;
+    // 胜方统一成 'red' | 'black' | 'draw'：认输走的是 opposite()，返回的是 'r'/'b'，
+    // 之前直接把 'r'/'b' 报给服务端，被判定为"结果不正确"，导致认输不计负场。
+    const wx = winner === 'r' ? 'red' : (winner === 'b' ? 'black' : winner);
     state.status = 'over';
     state.selected = null;
     state.legal = [];
@@ -511,10 +514,10 @@
 
     let text;
     let cls = '';
-    if (winner === 'draw') { text = `和棋 · ${reason}`; cls = 'draw'; }
+    if (wx === 'draw') { text = `和棋 · ${reason}`; cls = 'draw'; }
     else {
-      const mine = state.mode === 'ai' ? (winner === state.myColor) : null;
-      const winnerText = winner === 'red' ? '红方胜' : '黑方胜';
+      const mine = state.mode === 'ai' ? (wx === (state.myColor === 'r' ? 'red' : 'black')) : null;
+      const winnerText = wx === 'red' ? '红方胜' : '黑方胜';
       if (state.mode === 'ai') {
         text = `${winnerText} · ${reason} · ${mine ? '你赢了！' : '你输了'}`;
         cls = mine ? '' : 'lose';
@@ -528,21 +531,34 @@
     // 上报战绩（联机由服务端结算，不在这里报）
     if (state.mode === 'ai' || state.mode === 'local') {
       const durationSec = Math.round((Date.now() - state.startAt) / 1000);
-      API.reportGame({
+      const payload = {
         mode: state.mode,
-        result: winner,
+        result: wx,
         myColor: state.myColor,
         aiLevel: state.mode === 'ai' ? state.level : null,
         moves: state.moves,
         durationSec,
-      }).then((d) => {
-        if (d && d.user) {
-          state.user = d.user;
-          API.saveUser(d.user);
-          renderUser();
-          if (d.delta) toast(`积分 ${d.delta > 0 ? '+' : ''}${d.delta}`, d.delta > 0 ? 'ok' : '');
-        }
-      }).catch(() => { /* 未登录或网络问题忽略 */ });
+      };
+      API.reportGame(payload)
+        .then((d) => {
+          if (d && d.user) {
+            state.user = d.user;
+            API.saveUser(d.user);
+            renderUser();
+            if (d.delta) toast(`积分 ${d.delta > 0 ? '+' : ''}${d.delta}`, d.delta > 0 ? 'ok' : '');
+          }
+        })
+        .catch((err) => {
+          // 上报失败不要静默吞掉：先重试一次，仍失败就在控制台留痕，方便排查
+          console.warn('[reportGame] 首次上报失败：', err && err.message);
+          setTimeout(() => {
+            API.reportGame(payload)
+              .then((d) => {
+                if (d && d.user) { state.user = d.user; API.saveUser(d.user); renderUser(); }
+              })
+              .catch((e2) => console.error('[reportGame] 重试仍失败：', e2 && e2.message, payload));
+          }, 1200);
+        });
     }
   }
 

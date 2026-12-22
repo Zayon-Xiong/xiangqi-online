@@ -15,9 +15,19 @@ const router = express.Router();
  */
 router.post('/', requireAuth, async (req, res) => {
   try {
-    const { mode, result, myColor, aiLevel, moves, durationSec } = req.body || {};
+    const body = req.body || {};
+    const mode = body.mode;
+    // 兼容两种写法：'red'/'black' 与 'r'/'b'（老版本客户端认输时上报的是后者）
+    const norm = (v) => (v === 'r' ? 'red' : v === 'b' ? 'black' : v);
+    const result = norm(body.result);
+    const myColor = norm(body.myColor);
+    const aiLevel = body.aiLevel;
+    const moves = body.moves;
+    const durationSec = body.durationSec;
+
     if (!['ai', 'local'].includes(mode)) return res.json({ code: 400, msg: '模式不正确' });
     if (!['red', 'black', 'draw'].includes(result)) return res.json({ code: 400, msg: '结果不正确' });
+    if (mode === 'ai' && !['red', 'black'].includes(myColor)) return res.json({ code: 400, msg: '缺少我方执子颜色' });
 
     const uid = req.user.uid;
     const [[u]] = await pool.query('SELECT * FROM users WHERE id = ?', [uid]);
@@ -31,8 +41,8 @@ router.post('/', requireAuth, async (req, res) => {
     let wins = u.wins, losses = u.losses, draws = u.draws;
     let streak = u.streak, best = u.best_streak;
 
-    if (mode === 'ai' && (myColor === 'r' || myColor === 'b')) {
-      const myResult = result === 'draw' ? 'draw' : (result === (myColor === 'r' ? 'red' : 'black') ? 'win' : 'loss');
+    if (mode === 'ai') {
+      const myResult = result === 'draw' ? 'draw' : (result === myColor ? 'win' : 'loss');
       delta = aiDelta(myResult, aiLevel || 2);
       score = Math.max(800, score + delta);
       if (myResult === 'win') wins++;
@@ -57,8 +67,8 @@ router.post('/', requireAuth, async (req, res) => {
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         mode,
-        mode === 'ai' ? (myColor === 'r' ? uid : null) : (myColor === 'b' ? null : uid),
-        mode === 'ai' ? (myColor === 'b' ? uid : null) : null,
+        mode === 'ai' ? (myColor === 'red' ? uid : null) : (myColor === 'black' ? null : uid),
+        mode === 'ai' ? (myColor === 'black' ? uid : null) : null,
         mode === 'ai' ? Number(aiLevel) || 2 : null,
         result,
         'client-report',

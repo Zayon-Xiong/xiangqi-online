@@ -141,9 +141,15 @@ npm start          # 或双击 start.bat
 注意：
 
 - 隧道走 SSH（`ssh -p 443 -R 80:127.0.0.1:3000 serveo.net`），**端口 443 而不是 22**，因为国内很多网络封 22；
-- 匿名隧道有两点限制：①网址每次重连都会变，②浏览器首次打开会出现一页 `Serveo Browser Warning`，点 **Continue to Site** 即可进入（这是服务方给免费匿名隧道的提示，不是本项目的页面）；
-- 想要固定网址、去掉提示页，把隧道换成带账号的服务（cpolar / natapp / ngrok / Cloudflare Named Tunnel），本机命令照旧是映射 `127.0.0.1:3000`，无需改代码；
-- 关掉 `start-tunnel.bat` 窗口、关机、或电脑休眠，外部就访问不到了——现在这个链接的生命周期等于这台电脑的开机时间。
+- 守护脚本 `scripts/tunnel.ps1` 会每分钟用公网地址自检 `/api/health`，连续 3 次失败就主动断开重连，所以就算服务方掐线，也会在一分钟内自动恢复（代价是地址换了一个）；
+- 浏览器第一次打开会出现一页英文的 `Serveo Browser Warning`，点 **Continue to Site** 即可进入——这是服务方给免费隧道的提示，不是本项目的页面，也不是打不开；
+- **想让网址固定下来**（推荐，一次配置永久生效）：本机已生成专用密钥 `%USERPROFILE%\.ssh\serveo_xiangqi`，把这把密钥的公钥登记到 Serveo 后，就会固定使用 `https://xiangqi-zxy.serveo.net`：
+
+  1. 打开 `scripts\tunnel.out.log`，找到里面 `https://console.serveo.net/ssh/keys?add=...` 那一整行，复制到浏览器；
+  2. 用 GitHub 或 Google 账号登录，点确认，公钥就登记好了；
+  3. 关掉隧道窗口重新双击 `start-tunnel.bat`，地址就变成固定的 `https://xiangqi-zxy.serveo.net`，提示页也会消失。
+
+- 关掉 `start-tunnel.bat` 窗口、关机、或电脑休眠，外部就访问不到了——链接的生命周期等于这台电脑的开机时间。真要 7×24 在线，得放到云服务器（阿里云/腾讯云学生机）上，代码不用改。
 
 ---
 
