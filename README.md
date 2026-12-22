@@ -64,8 +64,10 @@ xiangqi-online/
 │   │   └── game.js            人机与同屏对局上报结算
 │   └── ws/rooms.js            联机房间与走子校验
 ├── docs/screenshots/          README 用截图
+├── scripts/tunnel.ps1         公网隧道守护脚本（断线自动重连、打印公网地址）
 ├── start-db.bat               Windows 一键启动数据库（3307）
 ├── start.bat                  Windows 一键启动服务
+├── start-tunnel.bat           Windows 一键建立公网隧道
 ├── .env                       本地配置（不入库）
 └── package.json
 ```
@@ -122,6 +124,24 @@ npm start          # 或双击 start.bat
 1. 手机与电脑连同一个 WiFi；
 2. 手机浏览器输入控制台打印的 `http://192.168.x.x:3000`；
 3. 首次访问 Windows 可能弹出防火墙提示，选择"允许访问"（专用网络）。
+
+### 4. 公网访问（外网手机流量也能打开）
+
+局域网地址只对同一 WiFi 内有效。要让任何人用 4G/5G 打开，需要把本机端口映射到公网，仓库自带一个免注册的隧道脚本：
+
+| 步骤 | 操作 |
+| --- | --- |
+| 1 | 先启动数据库与服务（`start-db.bat` → `start.bat`） |
+| 2 | 双击 `start-tunnel.bat`，窗口里会打印形如 `https://xxxx.serveousercontent.com` 的地址 |
+| 3 | 同一个地址也会写进 `scripts/tunnel-url.txt`，随时可查 |
+| 4 | 把这个 https 地址发给任何人，手机流量即可直接打开 |
+
+注意：
+
+- 隧道走 SSH（`ssh -p 443 -R 80:127.0.0.1:3000 serveo.net`），**端口 443 而不是 22**，因为国内很多网络封 22；
+- 匿名隧道有两点限制：①网址每次重连都会变，②浏览器首次打开会出现一页 `Serveo Browser Warning`，点 **Continue to Site** 即可进入（这是服务方给免费匿名隧道的提示，不是本项目的页面）；
+- 想要固定网址、去掉提示页，把隧道换成带账号的服务（cpolar / natapp / ngrok / Cloudflare Named Tunnel），本机命令照旧是映射 `127.0.0.1:3000`，无需改代码；
+- 关掉 `start-tunnel.bat` 窗口、关机、或电脑休眠，外部就访问不到了——现在这个链接的生命周期等于这台电脑的开机时间。
 
 ---
 

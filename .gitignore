@@ -10,7 +10,13 @@ npm-debug.log*
 
 # 截图与临时脚本
 shots/
+shots-pub/
 tmp-*.js
+tmp-chrome*/
+
+# 隧道运行时产物
+scripts/tunnel-url.txt
+scripts/tunnel_known_hosts
 
 # 数据库导出
 *.sql.bak

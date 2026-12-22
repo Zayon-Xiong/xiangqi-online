@@ -1,0 +1,53 @@
+﻿# 公网隧道守护脚本：用 SSH 把本机 3000 端口映射到 serveo.net，断线自动重连
+# 用法：双击项目根目录的 start-tunnel.bat（或用本文件所在目录运行本脚本）
+$ErrorActionPreference = 'Continue'
+
+$ssh = 'C:\Windows\System32\OpenSSH\ssh.exe'
+$out = Join-Path $PSScriptRoot 'tunnel.out.log'
+$err = Join-Path $PSScriptRoot 'tunnel.err.log'
+$urlFile = Join-Path $PSScriptRoot 'tunnel-url.txt'
+$knownHosts = Join-Path $PSScriptRoot 'tunnel_known_hosts'
+
+Write-Host '============================================'
+Write-Host '  公网隧道守护中（关闭本窗口即断开）'
+Write-Host '  公网地址会写入 scripts\tunnel-url.txt'
+Write-Host '============================================'
+
+while ($true) {
+  Remove-Item $out, $err -Force -ErrorAction SilentlyContinue
+  $p = Start-Process -FilePath $ssh -ArgumentList `
+    '-p', '443',
+    '-o', 'StrictHostKeyChecking=no',
+    '-o', "UserKnownHostsFile=$knownHosts",
+    '-o', 'ServerAliveInterval=30',
+    '-o', 'ServerAliveCountMax=3',
+    '-o', 'ExitOnForwardFailure=yes',
+    '-R', '80:127.0.0.1:3000',
+    'serveo.net' `
+    -RedirectStandardOutput $out -RedirectStandardError $err -WindowStyle Hidden -PassThru
+
+  $url = ''
+  for ($i = 0; $i -lt 30; $i++) {
+    Start-Sleep -Seconds 2
+    if (Test-Path $out) {
+      $hit = Select-String -Path $out -Pattern 'https://[a-z0-9-]+\.(serveo\.net|serveousercontent\.com)' -AllMatches -ErrorAction SilentlyContinue | Select-Object -First 1
+      if ($hit) { $url = $hit.Matches[0].Value; break }
+    }
+    if ($p.HasExited) { break }
+  }
+
+  if ($url) {
+    $line = '[' + (Get-Date -Format 'yyyy-MM-dd HH:mm:ss') + '] ' + $url
+    Add-Content -Path $urlFile -Value $line -Encoding UTF8
+    Write-Host ''
+    Write-Host ('  公网地址：' + $url)
+    Write-Host '  （把这个网址发给任何人，手机流量也能打开）'
+    Write-Host ''
+  } else {
+    Write-Host ('[' + (Get-Date -Format 'HH:mm:ss') + '] 隧道建立失败，5 秒后重试…')
+  }
+
+  if (-not $p.HasExited) { $p.WaitForExit() }
+  Write-Host '[' + (Get-Date -Format 'HH:mm:ss') + '] 隧道已断开，5 秒后自动重连…'
+  Start-Sleep -Seconds 5
+}
