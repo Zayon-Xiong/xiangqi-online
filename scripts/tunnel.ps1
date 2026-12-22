@@ -84,13 +84,13 @@ while ($true) {
 
   $fails = 0
   while (-not $p.HasExited) {
-    Start-Sleep -Seconds 60
+    Start-Sleep -Seconds 15
     if ($p.HasExited) { break }
     if (Probe $url) { $fails = 0 }
     else {
       $fails++
-      Write-Host ('[' + (Get-Date -Format 'HH:mm:ss') + '] 自检失败 ' + $fails + '/3')
-      if ($fails -ge 3) {
+      Write-Host ('[' + (Get-Date -Format 'HH:mm:ss') + '] 自检失败 ' + $fails + '/2')
+      if ($fails -ge 2) {
         Write-Host ('[' + (Get-Date -Format 'HH:mm:ss') + '] 隧道已失效，主动重连…')
         $p.Kill()
         break
