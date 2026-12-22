@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#14614f">
+<title>弈 · 中国象棋在线对战</title>
+<link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<div id="app">
+
+  <!-- ================= 登录 / 注册 ================= -->
+  <section id="screen-auth" class="screen active">
+    <div class="auth-box">
+      <div class="brand-mark">
+        <div class="seal">弈</div>
+        <h1>中国象棋 · 在线对战</h1>
+        <p>人机对弈 · 双人同屏 · 双机联机</p>
+      </div>
+
+      <div class="card">
+        <div class="tabs">
+          <button id="tab-login" class="on" data-tab="login">登录</button>
+          <button id="tab-register" data-tab="register">注册</button>
+        </div>
+
+        <!-- 登录表单 -->
+        <form id="form-login" autocomplete="on">
+          <div class="field">
+            <label>手机号</label>
+            <input class="input" id="login-phone" type="tel" inputmode="numeric" maxlength="11" placeholder="11 位手机号" autocomplete="username">
+          </div>
+          <div class="field">
+            <label>密码</label>
+            <input class="input" id="login-password" type="password" placeholder="密码" autocomplete="current-password">
+          </div>
+          <button class="btn block" type="submit" id="btn-login">登 录</button>
+          <p class="tiny center" style="margin:12px 0 0">账号存在云端，换设备登录战绩不丢</p>
+        </form>
+
+        <!-- 注册表单 -->
+        <form id="form-register" class="hidden" autocomplete="off">
+          <div class="field">
+            <label>手机号（需真实号码）</label>
+            <input class="input" id="reg-phone" type="tel" inputmode="numeric" maxlength="11" placeholder="11 位手机号">
+          </div>
+          <div class="field">
+            <label>图形验证码</label>
+            <div class="captcha-row">
+              <input class="input grow" id="reg-captcha" maxlength="4" placeholder="输入右侧字符" style="text-transform:uppercase">
+              <div class="captcha-img" id="captcha-box" title="点击刷新"></div>
+            </div>
+          </div>
+          <div class="field">
+            <label>短信验证码</label>
+            <div class="row">
+              <input class="input grow" id="reg-code" inputmode="numeric" maxlength="6" placeholder="6 位验证码">
+              <button type="button" class="btn ghost sm code-btn" id="btn-send-code">获取验证码</button>
+            </div>
+            <p class="tiny hidden" id="demo-code-tip" style="margin:6px 0 0"></p>
+          </div>
+          <div class="field">
+            <label>密码（至少 6 位）</label>
+            <input class="input" id="reg-password" type="password" placeholder="设置密码" autocomplete="new-password">
+          </div>
+          <div class="field">
+            <label>昵称（可留空）</label>
+            <input class="input" id="reg-nickname" maxlength="12" placeholder="默认取手机号后四位">
+          </div>
+          <button class="btn block" type="submit" id="btn-register">注 册</button>
+        </form>
+      </div>
+
+      <p class="footer-note">手机号 + 短信验证码注册 · 战绩与排行榜存于 MySQL</p>
+    </div>
+  </section>
+
+  <!-- ================= 大厅 ================= -->
+  <section id="screen-lobby" class="screen">
+    <div class="topbar">
+      <div class="user-chip">
+        <div class="avatar" id="lobby-avatar">棋</div>
+        <div>
+          <div class="name" id="lobby-name">棋友</div>
+          <div class="sub" id="lobby-sub">积分 1200</div>
+        </div>
+      </div>
+      <div class="row">
+        <button class="btn ghost sm" id="btn-go-rank">排行榜</button>
+        <button class="btn ghost sm" id="btn-go-profile">我的</button>
+      </div>
+    </div>
+
+    <div class="stat-grid">
+      <div class="stat"><b id="stat-score">1200</b><span>积分</span></div>
+      <div class="stat"><b id="stat-wins">0</b><span>胜</span></div>
+      <div class="stat"><b id="stat-losses">0</b><span>负</span></div>
+      <div class="stat"><b id="stat-streak">0</b><span>连胜</span></div>
+    </div>
+
+    <div class="modes">
+      <button class="mode-card" id="mode-ai">
+        <span class="tag">AI</span>
+        <div class="ico">🤖</div>
+        <h3>人机对弈</h3>
+        <p>三档难度，从新手到高手</p>
+      </button>
+      <button class="mode-card" id="mode-local">
+        <div class="ico">👥</div>
+        <h3>双人同屏</h3>
+        <p>一台手机，两人轮流走棋</p>
+      </button>
+      <button class="mode-card" id="mode-online">
+        <span class="tag">联机</span>
+        <div class="ico">📡</div>
+        <h3>双机联机</h3>
+        <p>两台手机，输入房间号开局</p>
+      </button>
+    </div>
+
+    <p class="footer-note">积分规则：人机胜 +分 / 联机按 Elo 结算 / 同屏不计分</p>
+  </section>
+
+  <!-- ================= 对局 ================= -->
+  <section id="screen-game" class="screen">
+    <div class="topbar">
+      <button class="btn ghost sm" id="btn-back-lobby">← 返回</button>
+      <div class="badge" id="game-badge">人机对弈</div>
+      <div class="tiny" id="game-room-info"></div>
+    </div>
+
+    <div class="game-layout">
+      <div class="board-card">
+        <div class="board-head">
+          <div class="title" id="board-title">红方先行</div>
+          <div class="badge gray" id="turn-badge">轮到红方</div>
+        </div>
+
+        <div class="board-wrap" id="board">
+          <svg class="board-lines" viewBox="-0.55 -0.55 9.1 10.1" preserveAspectRatio="xMidYMid meet">
+            <!-- 横线 -->
+            <line x1="0" y1="0" x2="8" y2="0"/><line x1="0" y1="1" x2="8" y2="1"/>
+            <line x1="0" y1="2" x2="8" y2="2"/><line x1="0" y1="3" x2="8" y2="3"/>
+            <line x1="0" y1="4" x2="8" y2="4"/><line x1="0" y1="5" x2="8" y2="5"/>
+            <line x1="0" y1="6" x2="8" y2="6"/><line x1="0" y1="7" x2="8" y2="7"/>
+            <line x1="0" y1="8" x2="8" y2="8"/><line x1="0" y1="9" x2="8" y2="9"/>
+            <!-- 左右边线 -->
+            <line x1="0" y1="0" x2="0" y2="9"/><line x1="8" y1="0" x2="8" y2="9"/>
+            <!-- 中间竖线（楚河汉界处断开） -->
+            <line x1="1" y1="0" x2="1" y2="4"/><line x1="1" y1="5" x2="1" y2="9"/>
+            <line x1="2" y1="0" x2="2" y2="4"/><line x1="2" y1="5" x2="2" y2="9"/>
+            <line x1="3" y1="0" x2="3" y2="4"/><line x1="3" y1="5" x2="3" y2="9"/>
+            <line x1="4" y1="0" x2="4" y2="4"/><line x1="4" y1="5" x2="4" y2="9"/>
+            <line x1="5" y1="0" x2="5" y2="4"/><line x1="5" y1="5" x2="5" y2="9"/>
+            <line x1="6" y1="0" x2="6" y2="4"/><line x1="6" y1="5" x2="6" y2="9"/>
+            <line x1="7" y1="0" x2="7" y2="4"/><line x1="7" y1="5" x2="7" y2="9"/>
+            <!-- 九宫斜线 -->
+            <line class="thin" x1="3" y1="0" x2="5" y2="2"/><line class="thin" x1="5" y1="0" x2="3" y2="2"/>
+            <line class="thin" x1="3" y1="7" x2="5" y2="9"/><line class="thin" x1="5" y1="7" x2="3" y2="9"/>
+            <!-- 楚河汉界 -->
+            <text x="1.15" y="4.72">楚 河</text>
+            <text x="5.55" y="4.72">汉 界</text>
+          </svg>
+          <div id="pieces"></div>
+          <div id="dots"></div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="card" id="panel-status">
+          <div class="turn-line"><span class="dot-live" id="turn-dot"></span><span id="turn-text">等待开始</span></div>
+          <div class="actions">
+            <button class="btn sm ghost" id="btn-undo">悔棋</button>
+            <button class="btn sm ghost" id="btn-draw">求和</button>
+            <button class="btn sm danger" id="btn-resign">认输</button>
+            <button class="btn sm soft hidden" id="btn-rematch">再来一局</button>
+          </div>
+          <div class="moves" id="move-list"><div class="empty">还没有走棋</div></div>
+        </div>
+
+        <div class="card hidden" id="panel-room">
+          <div class="muted" id="room-hint">把房间号告诉对手</div>
+          <div class="room-code" id="room-code">------</div>
+          <div class="actions">
+            <button class="btn sm soft" id="btn-copy-code">复制房间号</button>
+            <button class="btn sm ghost" id="btn-cancel-room">解散</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= 排行榜 ================= -->
+  <section id="screen-rank" class="screen">
+    <div class="topbar">
+      <button class="btn ghost sm" id="btn-rank-back">← 返回</button>
+      <h2 style="font-size:17px;margin:0">积分排行榜</h2>
+      <button class="btn ghost sm" id="btn-rank-refresh">刷新</button>
+    </div>
+    <div class="card">
+      <table class="rank-table">
+        <thead>
+          <tr><th style="width:44px">名次</th><th>棋友</th><th style="text-align:right">积分</th><th style="text-align:right">胜/负/和</th><th style="text-align:right">胜率</th></tr>
+        </thead>
+        <tbody id="rank-body">
+          <tr><td colspan="5"><div class="empty-state">加载中…</div></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="footer-note">联机对局按 Elo 结算，赢强手加分更多；同屏双人不计分</p>
+  </section>
+
+  <!-- ================= 个人中心 ================= -->
+  <section id="screen-profile" class="screen">
+    <div class="topbar">
+      <button class="btn ghost sm" id="btn-profile-back">← 返回</button>
+      <h2 style="font-size:17px;margin:0">个人中心</h2>
+      <button class="btn ghost sm" id="btn-logout">退出登录</button>
+    </div>
+
+    <div class="card" style="margin-bottom:12px">
+      <div class="row" style="gap:12px;margin-bottom:12px">
+        <div class="avatar" id="profile-avatar" style="width:52px;height:52px;border-radius:16px;font-size:20px">棋</div>
+        <div class="grow">
+          <div style="font-weight:700;font-size:17px" id="profile-name">棋友</div>
+          <div class="tiny" id="profile-phone">138****0000</div>
+        </div>
+        <div class="center"><b style="font-size:22px;color:var(--brand)" id="profile-score">1200</b><div class="tiny">积分</div></div>
+      </div>
+      <div class="list">
+        <div class="list-item"><span class="k">战绩</span><span class="v" id="profile-record">0 胜 0 负 0 和</span></div>
+        <div class="list-item"><span class="k">最高连胜</span><span class="v" id="profile-best">0</span></div>
+        <div class="list-item"><span class="k">注册时间</span><span class="v" id="profile-created">-</span></div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-bottom:12px">
+      <div class="muted" style="margin-bottom:8px">修改昵称</div>
+      <div class="row">
+        <input class="input grow" id="nickname-input" maxlength="12" placeholder="新昵称">
+        <button class="btn sm" id="btn-save-nickname">保存</button>
+      </div>
+    </div>
+
+    <div class="card" style="margin-bottom:12px">
+      <div class="muted" style="margin-bottom:8px">修改密码</div>
+      <div class="field"><input class="input" id="old-password" type="password" placeholder="原密码"></div>
+      <div class="field"><input class="input" id="new-password" type="password" placeholder="新密码（至少 6 位）"></div>
+      <button class="btn sm ghost" id="btn-save-password">修改密码</button>
+    </div>
+
+    <div class="card">
+      <div class="muted" style="margin-bottom:8px">最近对局</div>
+      <div class="list" id="history-list"><div class="empty-state">暂无对局</div></div>
+    </div>
+  </section>
+
+  <div class="toast-wrap" id="toast-wrap"></div>
+
+  <!-- 房间选择弹层（联机入口） -->
+  <div class="modal" id="screen-room-entry">
+    <div class="card" style="width:100%;max-width:360px">
+      <h3 style="margin:0 0 12px;font-size:17px">双机联机</h3>
+      <button class="btn block" id="btn-create-room" style="margin-bottom:10px">创建房间（执红先行）</button>
+      <div class="row" style="margin-bottom:12px">
+        <input class="input grow" id="join-code-2" inputmode="numeric" maxlength="6" placeholder="输入房间号">
+        <button class="btn ghost sm" id="btn-join-room-2">加入</button>
+      </div>
+      <p class="tiny">两台手机需连接同一网络；一方创建房间后把 6 位房间号告给另一方。</p>
+      <button class="btn ghost block" id="btn-room-cancel">取消</button>
+    </div>
+  </div>
+
+</div>
+
+<script src="/js/engine.js"></script>
+<script src="/js/api.js"></script>
+<script src="/js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,22 @@
+{
+  "name": "xiangqi-online",
+  "version": "1.0.0",
+  "private": true,
+  "description": "中国象棋在线对战平台：人机对弈 / 双人同屏 / 双机联机 / 手机号注册 / 排行榜",
+  "main": "server/app.js",
+  "scripts": {
+    "start": "node server/app.js",
+    "dev": "node --watch server/app.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "bcryptjs": "^2.4.3",
+    "dotenv": "^16.4.5",
+    "express": "^4.19.2",
+    "jsonwebtoken": "^9.0.2",
+    "mysql2": "^3.11.3",
+    "ws": "^8.18.0"
+  }
+}
