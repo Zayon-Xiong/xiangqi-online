@@ -129,12 +129,16 @@ npm start          # 或双击 start.bat
 
 ### 4. 公网访问（外网手机流量也能打开）
 
-局域网地址只对同一 WiFi 内有效。要让任何人用 4G/5G 打开，需要把本机端口映射到公网，仓库自带一个免注册的隧道脚本：
+局域网地址只对同一 WiFi 内有效。要让任何人用 4G/5G 打开，需要把本机端口映射到公网，仓库自带一个隧道脚本。**本项目已登记 Serveo 公钥，公网地址固定为：**
+
+```
+https://xiangqi-zxy.serveousercontent.com
+```
 
 | 步骤 | 操作 |
 | --- | --- |
 | 1 | 先启动数据库与服务（`start-db.bat` → `start.bat`） |
-| 2 | 双击 `start-tunnel.bat`，窗口里会打印形如 `https://xxxx.serveousercontent.com` 的地址 |
+| 2 | 双击 `start-tunnel.bat`，窗口里会打印公网地址（已登记密钥时就是上面这个固定地址） |
 | 3 | 同一个地址也会写进 `scripts/tunnel-url.txt`，随时可查 |
 | 4 | 把这个 https 地址发给任何人，手机流量即可直接打开 |
 | 5 | 之后想再查当前地址，双击项目根目录的 `现在的地址.bat`，它会打印地址并顺手做一次健康检查 |
@@ -142,14 +146,10 @@ npm start          # 或双击 start.bat
 注意：
 
 - 隧道走 SSH（`ssh -p 443 -R 80:127.0.0.1:3000 serveo.net`），**端口 443 而不是 22**，因为国内很多网络封 22；
-- 守护脚本 `scripts/tunnel.ps1` 会每分钟用公网地址自检 `/api/health`，连续 3 次失败就主动断开重连，所以就算服务方掐线，也会在一分钟内自动恢复（代价是地址换了一个）；
-- 浏览器第一次打开会出现一页英文的 `Serveo Browser Warning`，点 **Continue to Site** 即可进入——这是服务方给免费隧道的提示，不是本项目的页面，也不是打不开；
-- **想让网址固定下来**（推荐，一次配置永久生效）：本机已生成专用密钥 `%USERPROFILE%\.ssh\serveo_xiangqi`，把这把密钥的公钥登记到 Serveo 后，就会固定使用 `https://xiangqi-zxy.serveo.net`：
-
-  1. 打开 `scripts\tunnel.out.log`，找到里面 `https://console.serveo.net/ssh/keys?add=...` 那一整行，复制到浏览器；
-  2. 用 GitHub 或 Google 账号登录，点确认，公钥就登记好了；
-  3. 关掉隧道窗口重新双击 `start-tunnel.bat`，地址就变成固定的 `https://xiangqi-zxy.serveo.net`，提示页也会消失。
-
+- 守护脚本 `scripts/tunnel.ps1` 每 15 秒用公网地址自检 `/api/health`，连续 2 次失败就主动断开重连；**因为域名已固定，重连后地址不变**，等 30 秒刷新即可；
+- 登记公钥后，免费隧道的会话时长从约 10 分钟延长到 10～30 分钟，并且支持最多 5 个并发连接；
+- 浏览器**首次**打开会出现一页英文 `Serveo Browser Warning`（见 `docs/screenshots/fixed-url.png`），点蓝色 **Continue to Site** 即可进入，同一浏览器之后不再出现；这是免费版隧道统一加的提示页，Serveo Pro 付费才可去掉，与本项目无关；
+- 固定子域名靠 `%USERPROFILE%\.ssh\serveo_xiangqi` 这对密钥实现（公钥已在 Serveo 登记）。换电脑时要重新生成密钥并重新登记，否则会退回随机地址；
 - 关掉 `start-tunnel.bat` 窗口、关机、或电脑休眠，外部就访问不到了——链接的生命周期等于这台电脑的开机时间。真要 7×24 在线，得放到云服务器（阿里云/腾讯云学生机）上，代码不用改。
 
 ---
