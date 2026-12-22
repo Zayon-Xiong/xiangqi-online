@@ -137,6 +137,7 @@ npm start          # 或双击 start.bat
 | 2 | 双击 `start-tunnel.bat`，窗口里会打印形如 `https://xxxx.serveousercontent.com` 的地址 |
 | 3 | 同一个地址也会写进 `scripts/tunnel-url.txt`，随时可查 |
 | 4 | 把这个 https 地址发给任何人，手机流量即可直接打开 |
+| 5 | 之后想再查当前地址，双击项目根目录的 `现在的地址.bat`，它会打印地址并顺手做一次健康检查 |
 
 注意：
 
