@@ -1,8 +1,9 @@
-﻿# 公网隧道守护脚本：用 SSH 把本机 3000 端口映射到 serveo.net，断线自动重连
-# 用法：双击项目根目录的 start-tunnel.bat（或用本文件所在目录运行本脚本）
+﻿# 公网隧道守护脚本：SSH 把本机 3000 端口映射到 serveo.net
+# 两层守护：① ssh 进程退出就重连；② 每分钟用公网地址自检，连续失效就主动重连
 $ErrorActionPreference = 'Continue'
 
 $ssh = 'C:\Windows\System32\OpenSSH\ssh.exe'
+$curl = 'C:\Windows\System32\curl.exe'
 $out = Join-Path $PSScriptRoot 'tunnel.out.log'
 $err = Join-Path $PSScriptRoot 'tunnel.err.log'
 $urlFile = Join-Path $PSScriptRoot 'tunnel-url.txt'
@@ -10,8 +11,14 @@ $knownHosts = Join-Path $PSScriptRoot 'tunnel_known_hosts'
 
 Write-Host '============================================'
 Write-Host '  公网隧道守护中（关闭本窗口即断开）'
-Write-Host '  公网地址会写入 scripts\tunnel-url.txt'
+Write-Host '  公网地址写入 scripts\tunnel-url.txt'
 Write-Host '============================================'
+
+function Probe($url) {
+  if (-not $url) { return $false }
+  $code = & $curl -s -o NUL -w '%{http_code}' --max-time 20 ($url + '/api/health') 2>$null
+  return ("$code" -eq '200')
+}
 
 while ($true) {
   Remove-Item $out, $err -Force -ErrorAction SilentlyContinue
@@ -36,18 +43,45 @@ while ($true) {
     if ($p.HasExited) { break }
   }
 
+  $ok = $false
   if ($url) {
-    $line = '[' + (Get-Date -Format 'yyyy-MM-dd HH:mm:ss') + '] ' + $url
-    Add-Content -Path $urlFile -Value $line -Encoding UTF8
-    Write-Host ''
-    Write-Host ('  公网地址：' + $url)
-    Write-Host '  （把这个网址发给任何人，手机流量也能打开）'
-    Write-Host ''
-  } else {
-    Write-Host ('[' + (Get-Date -Format 'HH:mm:ss') + '] 隧道建立失败，5 秒后重试…')
+    for ($k = 0; $k -lt 4; $k++) {
+      Start-Sleep -Seconds 3
+      if (Probe $url) { $ok = $true; break }
+    }
+  }
+
+  if (-not $ok) {
+    Write-Host ('[' + (Get-Date -Format 'HH:mm:ss') + '] 隧道没能正常响应，重连中…')
+    if (-not $p.HasExited) { $p.Kill() }
+    Start-Sleep -Seconds 5
+    continue
+  }
+
+  $line = '[' + (Get-Date -Format 'yyyy-MM-dd HH:mm:ss') + '] ' + $url
+  Add-Content -Path $urlFile -Value $line -Encoding UTF8
+  Write-Host ''
+  Write-Host ('  公网地址：' + $url)
+  Write-Host '  （把这个网址发给任何人，手机流量也能打开；关闭窗口即断开）'
+  Write-Host ''
+
+  $fails = 0
+  while (-not $p.HasExited) {
+    Start-Sleep -Seconds 60
+    if ($p.HasExited) { break }
+    if (Probe $url) { $fails = 0 }
+    else {
+      $fails++
+      Write-Host ('[' + (Get-Date -Format 'HH:mm:ss') + '] 自检失败 ' + $fails + '/3')
+      if ($fails -ge 3) {
+        Write-Host ('[' + (Get-Date -Format 'HH:mm:ss') + '] 隧道已失效，主动重连…')
+        $p.Kill()
+        break
+      }
+    }
   }
 
   if (-not $p.HasExited) { $p.WaitForExit() }
-  Write-Host '[' + (Get-Date -Format 'HH:mm:ss') + '] 隧道已断开，5 秒后自动重连…'
+  Write-Host ('[' + (Get-Date -Format 'HH:mm:ss') + '] 隧道已断开，5 秒后自动重连…')
   Start-Sleep -Seconds 5
 }
