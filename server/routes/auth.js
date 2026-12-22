@@ -54,16 +54,17 @@ router.post('/send-code', async (req, res) => {
   }
 });
 
-/** 注册：手机号 + 短信验证码 + 密码 */
+/** 注册：手机号 + 图形验证码 + 密码（不使用短信验证码） */
 router.post('/register', async (req, res) => {
   try {
-    const { phone, code, password, nickname } = req.body || {};
+    const { phone, password, nickname, captchaId, captchaCode } = req.body || {};
     const chk = checkPhone(phone);
     if (!chk.ok) return res.json({ code: 400, msg: chk.reason });
     if (!password || String(password).length < 6) return res.json({ code: 400, msg: '密码至少 6 位' });
 
-    const v = verifyCode(phone, code);
-    if (!v.ok) return res.json({ code: 400, msg: v.reason });
+    // 用图形验证码挡住脚本批量注册（短信验证码已按需求去掉）
+    const cap = verifyCaptcha(captchaId, captchaCode);
+    if (!cap.ok) return res.json({ code: 400, msg: cap.reason });
 
     const [[exists]] = await pool.query('SELECT id FROM users WHERE phone = ? LIMIT 1', [phone]);
     if (exists) return res.json({ code: 400, msg: '该手机号已注册' });

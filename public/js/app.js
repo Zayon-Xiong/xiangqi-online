@@ -58,7 +58,6 @@
 
   // ---------------- 登录 / 注册 ----------------
   let captchaId = '';
-  let codeTimer = null;
 
   async function loadCaptcha() {
     try {
@@ -75,41 +74,6 @@
     $('form-login').classList.toggle('hidden', !isLogin);
     $('form-register').classList.toggle('hidden', isLogin);
     if (!isLogin && !captchaId) loadCaptcha();
-  }
-
-  async function sendCode() {
-    const phone = $('reg-phone').value.trim();
-    const cap = $('reg-captcha').value.trim();
-    if (!/^1[3-9]\d{9}$/.test(phone)) return toast('请输入 11 位手机号', 'err');
-    if (cap.length !== 4) return toast('请先输入图形验证码', 'err');
-    const btn = $('btn-send-code');
-    btn.disabled = true;
-    try {
-      const d = await API.sendCode(phone, captchaId, cap);
-      toast('验证码已发送', 'ok');
-      if (d.demoCode) {
-        $('demo-code-tip').classList.remove('hidden');
-        $('demo-code-tip').innerHTML = `演示模式验证码：<b style="color:#14614f">${d.demoCode}</b>（真实部署接入短信后会改为手机接收）`;
-        $('reg-code').value = d.demoCode;
-      } else {
-        $('demo-code-tip').classList.add('hidden');
-      }
-      let left = 60;
-      clearInterval(codeTimer);
-      btn.textContent = `${left}s`;
-      codeTimer = setInterval(() => {
-        left -= 1;
-        if (left <= 0) {
-          clearInterval(codeTimer);
-          btn.disabled = false;
-          btn.textContent = '获取验证码';
-        } else btn.textContent = `${left}s`;
-      }, 1000);
-    } catch (e) {
-      toast(e.message, 'err');
-      btn.disabled = false;
-      loadCaptcha();
-    }
   }
 
   async function doLogin(e) {
@@ -137,23 +101,24 @@
   async function doRegister(e) {
     e.preventDefault();
     const phone = $('reg-phone').value.trim();
-    const code = $('reg-code').value.trim();
     const password = $('reg-password').value;
     const nickname = $('reg-nickname').value.trim();
+    const captchaCode = $('reg-captcha').value.trim();
     if (!/^1[3-9]\d{9}$/.test(phone)) return toast('请输入 11 位手机号', 'err');
-    if (!/^\d{6}$/.test(code)) return toast('请输入 6 位短信验证码', 'err');
+    if (captchaCode.length !== 4) return toast('请输入图形验证码', 'err');
     if (password.length < 6) return toast('密码至少 6 位', 'err');
     const btn = $('btn-register');
     btn.disabled = true;
     btn.textContent = '注册中…';
     try {
-      const d = await API.register({ phone, code, password, nickname });
+      const d = await API.register({ phone, password, nickname, captchaId, captchaCode });
       API.setSession(d.token, d.user);
       state.user = d.user;
       toast('注册成功', 'ok');
       enterLobby();
     } catch (err) {
       toast(err.message, 'err');
+      loadCaptcha();
     } finally {
       btn.disabled = false;
       btn.textContent = '注 册';
@@ -238,6 +203,14 @@
       d.style.cssText = cellStyle(m.ty, m.tx);
       dots.appendChild(d);
     }
+
+    // 上一步的起点：虚线圈（配合终点棋子上的金圈，明确"从哪走到哪"）
+    if (state.lastMove) {
+      const o = document.createElement('div');
+      o.className = 'from-mark';
+      o.style.cssText = cellStyle(state.lastMove.fy, state.lastMove.fx);
+      dots.appendChild(o);
+    }
   }
 
   function renderStatus() {
@@ -270,10 +243,26 @@
     box.innerHTML = state.moves
       .map((m, i) => {
         const no = i % 2 === 0 ? `${Math.floor(i / 2) + 1}.` : '';
-        return `<div class="mv"><i>${no}</i><span>${m.notation || ''}</span></div>`;
+        const latest = i === state.moves.length - 1 ? ' latest' : '';
+        return `<div class="mv${latest}"><i>${no}</i><span>${m.notation || ''}</span></div>`;
       })
       .join('');
     box.scrollTop = box.scrollHeight;
+  }
+
+  /** 状态卡里那行"刚刚谁走了哪一步"，让最后一步始终看得见 */
+  function renderLastTip() {
+    const tip = $('last-move-tip');
+    if (!tip) return;
+    const last = state.moves[state.moves.length - 1];
+    if (!last || !last.notation || state.status === 'idle') { tip.textContent = ''; return; }
+    const idx = state.moves.length - 1;
+    const isRed = idx % 2 === 0;
+    let who;
+    if (state.mode === 'ai') who = isRed === (state.myColor === 'r') ? '你' : 'AI';
+    else who = isRed ? '红方' : '黑方';
+    const sideName = isRed ? '红' : '黑';
+    tip.textContent = `${who === 'AI' ? 'AI ' : who}刚走（${sideName}）：${last.notation}`;
   }
 
   // ---------------- 对局流程 ----------------
@@ -318,6 +307,7 @@
     renderBoard();
     renderStatus();
     renderMoves();
+    renderLastTip();
   }
 
   function clearResultBanner() {
@@ -352,12 +342,20 @@
     state.selected = null;
     state.legal = [];
 
+    // 落子音效：吃子和普通落子声音不同
+    if (window.Sound) {
+      if (cap) Sound.capture(); else Sound.move();
+    }
+
     // 终局判定
     const st = X.gameStatus(state.board, state.turn);
     if (st !== 'playing') {
+      if (window.Sound) Sound.over();
       finish(st === 'checkmate' ? '将死' : '困毙', state.turn === 'r' ? 'black' : 'red');
       return;
     }
+    // 将军提示音
+    if (window.Sound && X.inCheck(state.board, state.turn)) Sound.check();
     renderAll();
     if (state.mode === 'ai' && state.turn !== state.myColor && state.status === 'playing') aiMove();
   }
@@ -413,10 +411,16 @@
     renderAll();
   }
 
+  // AI 出手节奏：即使算得再快，也要让「AI 正在思考…」至少显示这么久，
+  // 再加一小段停顿，避免玩家的子刚落稳、AI 的子就砸下来，看不清它走了哪一步。
+  const AI_MIN_THINK = 1100;   // AI 从开始思考到落子的最短间隔（毫秒）
+  const AI_SETTLE = 350;       // 计算完之后额外停顿，给玩家反应时间
+
   function aiMove() {
     if (state.status !== 'playing' || state.aiThinking) return;
     const side = state.turn;
     state.aiThinking = true;
+    state.aiThinkStart = Date.now();
     renderStatus();
 
     const seq = ++state.aiSeq;
@@ -435,11 +439,19 @@
 
   function onAIMove(seq, mv) {
     if (seq !== state.aiSeq) return;
-    state.aiThinking = false;
-    if (!mv || state.status !== 'playing') { renderStatus(); return; }
-    const note = notationFor(mv);
-    makeMove(mv, note);
-    renderAll();
+    if (!mv || state.status !== 'playing') { state.aiThinking = false; renderStatus(); return; }
+
+    const elapsed = Date.now() - (state.aiThinkStart || 0);
+    const wait = Math.max(0, AI_MIN_THINK - elapsed) + AI_SETTLE;
+
+    setTimeout(() => {
+      // 等待期间玩家可能已经离开、开局或悔棋，这里再校验一次
+      if (seq !== state.aiSeq || state.status !== 'playing') { state.aiThinking = false; renderStatus(); return; }
+      state.aiThinking = false;
+      const note = notationFor(mv);
+      makeMove(mv, note);
+      renderAll();
+    }, wait);
   }
 
   function undo() {
@@ -609,6 +621,11 @@
         toast('对局开始，' + (state.myColor === 'r' ? '你执红先行' : '对方执红先行'), 'ok');
         break;
       case 'move':
+        {
+          // 落子音效：先看目标格有没有子（此时棋盘还是旧的）
+          const captured = !!(state.board && state.board[msg.move.ty] && state.board[msg.move.ty][msg.move.tx]);
+          if (window.Sound) { if (captured) Sound.capture(); else Sound.move(); }
+        }
         state.board = msg.board;
         state.turn = msg.turn;
         state.lastMove = msg.move;
@@ -814,7 +831,6 @@
     });
     $('form-login').addEventListener('submit', doLogin);
     $('form-register').addEventListener('submit', doRegister);
-    $('btn-send-code').addEventListener('click', sendCode);
     $('captcha-box').addEventListener('click', loadCaptcha);
 
     // 大厅
@@ -838,6 +854,17 @@
     });
     $('btn-undo').addEventListener('click', undo);
     $('btn-draw').addEventListener('click', draw);
+    // 落子音效开关
+    if ($('btn-sound') && window.Sound) {
+      const btn = $('btn-sound');
+      const sync = () => { btn.textContent = Sound.isOn() ? '🔊 音效' : '🔇 静音'; };
+      sync();
+      btn.addEventListener('click', () => {
+        const on = Sound.toggle();
+        sync();
+        if (on) Sound.move();  // 打开时响一声，确认已生效
+      });
+    }
     $('btn-resign').addEventListener('click', () => {
       if (confirm('确定认输？')) resign();
     });

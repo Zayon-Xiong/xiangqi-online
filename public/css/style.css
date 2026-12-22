@@ -228,7 +228,21 @@ button { cursor: pointer; border: none; background: none; color: inherit; }
   z-index: 5;
 }
 .piece.movable { cursor: pointer; }
-.piece.last { box-shadow: 0 0 0 3px rgba(201, 162, 39, .6), 0 2px 6px rgba(90,60,20,.25); }
+.piece.last {
+  box-shadow: 0 0 0 3px rgba(201, 162, 39, .95), 0 0 14px 4px rgba(201, 162, 39, .5), 0 2px 6px rgba(90,60,20,.25);
+  animation: lastPop .5s ease;
+}
+@keyframes lastPop {
+  0% { transform: translate(-50%, -50%) scale(1); }
+  45% { transform: translate(-50%, -50%) scale(1.14); }
+  100% { transform: translate(-50%, -50%) scale(1); }
+}
+/* 上一步的起点：虚线圈，配合终点金圈，一眼看清"从哪走到哪" */
+.from-mark {
+  position: absolute; width: calc(100% / 9.1 * 0.8); aspect-ratio: 1;
+  border-radius: 50%; border: 2px dashed rgba(201, 162, 39, .85);
+  transform: translate(-50%, -50%); z-index: 2; pointer-events: none;
+}
 .piece.dead { opacity: 0; pointer-events: none; }
 .piece.checked { animation: checkPulse .9s ease-in-out infinite; }
 @keyframes checkPulse {
@@ -252,6 +266,8 @@ button { cursor: pointer; border: none; background: none; color: inherit; }
 .panel { display: flex; flex-direction: column; gap: 12px; }
 .panel .card { padding: 14px; }
 .turn-line { display: flex; align-items: center; gap: 8px; font-weight: 600; margin-bottom: 10px; }
+.last-tip { min-height: 18px; margin: -4px 0 10px; font-size: 12.5px; font-weight: 700; color: #9a6f38; }
+.last-tip:empty { min-height: 0; margin: 0 0 6px; }
 .dot-live { width: 9px; height: 9px; border-radius: 50%; background: var(--brand-2); }
 .dot-live.red { background: var(--red); }
 
@@ -262,6 +278,7 @@ button { cursor: pointer; border: none; background: none; color: inherit; }
 }
 .moves .mv { display: flex; gap: 8px; padding: 2px 0; }
 .moves .mv i { color: var(--ink-3); font-style: normal; width: 26px; flex: 0 0 auto; }
+.moves .mv.latest { color: #8a5f1e; font-weight: 700; background: rgba(201, 162, 39, .12); border-radius: 6px; padding-left: 4px; }
 .moves .empty { color: var(--ink-3); font-size: 13px; }
 
 .actions { display: flex; flex-wrap: wrap; gap: 8px; }
